@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Basic Event Calendar
  * Description: Show upcoming events or a monthly calendar with registration links.
- * Version: 1.0.0
+ * Version: 1.0.1
  * Requires at least: 6.0
  * Requires PHP: 7.4
  * Author: Carlos Martínez Romero
@@ -18,8 +18,10 @@ namespace CarlosMR\cmr_event;
 defined( 'ABSPATH' ) || exit;
 
 add_action( 'init', static function () {
-    // Bundled Spanish translations also work in standalone ZIP installs.
-    load_plugin_textdomain( 'basic-event-calendar', false, dirname( plugin_basename( __FILE__ ) ) . '/languages' );
+    // WordPress 6.8+ discovers Domain Path. Older standalone ZIPs need an es_ES fallback.
+    if ( version_compare( get_bloginfo( 'version' ), '6.8', '>=' ) || 'es_ES' !== determine_locale() ) return;
+    if ( is_textdomain_loaded( 'basic-event-calendar' ) || is_readable( WP_LANG_DIR . '/plugins/basic-event-calendar-es_ES.mo' ) ) return;
+    load_textdomain( 'basic-event-calendar', __DIR__ . '/languages/basic-event-calendar-es_ES.mo' );
 }, 0 );
 
 const TYPE = 'cmr_event';
@@ -110,43 +112,57 @@ add_filter( 'the_content', static function ( $content ) {
     return $content . '<div class="cmr-event">' . details( get_the_ID() ) . '</div>';
 } );
 
+// Public, read-only filters must also work in bookmarks and cached pages.
+add_filter( 'query_vars', static function ( $vars ) {
+    $vars[] = 'cmr_event_page';
+    $vars[] = 'cmr_month';
+    return $vars;
+} );
+
 function param( $key ) {
-    // Public, read-only pagination and filters. No changes are made from query parameters.
-    return isset( $_GET[$key] ) && is_string( $_GET[$key] ) ? sanitize_text_field( wp_unslash( $_GET[$key] ) ) : '';
+    $value = get_query_var( $key, '' );
+    return is_string( $value ) ? sanitize_text_field( wp_unslash( $value ) ) : '';
 }
 
 add_shortcode( 'cmr_events', static function ( $atts ) {
     static $busy = false;
     if ( $busy ) return '';
     $busy = true;
+    $limit = min( 50, max( 1, absint( $atts['limit'] ?? 12 ) ) );
     $page = max( 1, absint( param( 'cmr_event_page' ) ) );
     $topic = sanitize_title( $atts['topic'] ?? '' );
     $args = array(
         'post_type' => TYPE, 'post_status' => 'publish', 'has_password' => false,
-        'posts_per_page' => min( 50, max( 1, absint( $atts['limit'] ?? 12 ) ) ), 'paged' => $page,
-        'orderby' => array( 'menu_order' => 'ASC', 'title' => 'ASC', 'ID' => 'ASC' ),
+        'no_found_rows' => true,
     );
     $html = '<section class="cmr-event">';
 
     if ( $topic ) $args['tax_query'] = array( array( 'taxonomy' => TOPIC, 'field' => 'slug', 'terms' => $topic ) );
 
-    $args['meta_key'] = '_cmr_event_start';
-    $args['orderby'] = array( 'meta_value' => 'ASC', 'ID' => 'ASC' );
-    $args['meta_compare'] = '>=';
-    $args['meta_value'] = current_datetime()->format( 'Y-m-d\TH:i' );
+    $start = array( 'key' => '_cmr_event_start', 'compare' => '>=', 'value' => current_datetime()->format( 'Y-m-d\TH:i' ) );
+    $args['orderby'] = array( 'event_start' => 'ASC', 'ID' => 'ASC' );
     if ( 'month' === ( $atts['view'] ?? '' ) ) {
         $raw = param( 'cmr_month' );
         $month = preg_match( '/^[1-9]\d{3}-(0[1-9]|1[0-2])$/D', $raw ) ? new \DateTimeImmutable( $raw . '-01', wp_timezone() ) : current_datetime()->modify( 'first day of this month' );
-        $args['meta_compare'] = 'BETWEEN';
-        $args['meta_value'] = array( $month->format( 'Y-m-01' ), $month->format( 'Y-m-t' ) . 'T23:59' );
+        $start['compare'] = 'BETWEEN';
+        $start['value'] = array( $month->format( 'Y-m-01' ), $month->format( 'Y-m-t' ) . 'T23:59' );
+    }
+    $args['meta_query'] = array( 'event_start' => $start );
+    if ( isset( $month ) ) {
         $args['posts_per_page'] = -1;
+        $args['update_post_term_cache'] = false;
         $busy = false;
         return $html . calendar( $month, get_posts( $args ) ) . '</section>';
     }
+    // One extra result tells us whether to offer Next without counting every match.
+    $args['posts_per_page'] = $limit + 1;
+    $args['offset'] = ( $page - 1 ) * $limit;
     $list = new \WP_Query( $args );
+    $has_more = count( $list->posts ) > $limit;
+    $items = array_slice( $list->posts, 0, $limit );
 
-    if ( ! $list->posts ) $html .= '<p>' . esc_html( __('No results.', 'basic-event-calendar') ) . '</p>';
-    foreach ( $list->posts as $item ) {
+    if ( ! $items ) $html .= '<p>' . esc_html( __('No results.', 'basic-event-calendar') ) . '</p>';
+    foreach ( $items as $item ) {
         $id = $item->ID;
         $title = esc_html( get_the_title( $id ) );
         $html .= '<article style="margin-block:1.5em;padding-block:1em;border-bottom:1px solid currentColor">' . get_the_post_thumbnail( $id, 'medium' )
@@ -154,7 +170,7 @@ add_shortcode( 'cmr_events', static function ( $atts ) {
             . wpautop( esc_html( get_the_excerpt( $item ) ) ) . details( $id ) . '</article>';
     }
     if ( $page > 1 ) $html .= '<a href="' . esc_url( add_query_arg( 'cmr_event_page', $page - 1 ) ) . '">' . esc_html( __('Previous', 'basic-event-calendar') ) . '</a> ';
-    if ( $page < $list->max_num_pages ) $html .= '<a href="' . esc_url( add_query_arg( 'cmr_event_page', $page + 1 ) ) . '">' . esc_html( __('Next', 'basic-event-calendar') ) . '</a>';
+    if ( $has_more ) $html .= '<a href="' . esc_url( add_query_arg( 'cmr_event_page', $page + 1 ) ) . '">' . esc_html( __('Next', 'basic-event-calendar') ) . '</a>';
     $busy = false;
     return $html . '</section>';
 } );
@@ -164,7 +180,7 @@ function calendar( $month, $events ) {
     global $wp_locale;
     $days = array();
     foreach ( $events as $event ) {
-        $start = values( $event->ID )['start'];
+        $start = get_post_meta( $event->ID, '_cmr_event_start', true );
         $days[(int) substr( $start, 8, 2 )][] = '<a href="' . esc_url( get_permalink( $event ) ) . '">' . esc_html( substr( $start, 11 ) . ' ' . get_the_title( $event ) ) . '</a>';
     }
     $html = '<nav>';

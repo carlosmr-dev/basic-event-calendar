@@ -1,0 +1,35 @@
+msgid ""
+msgstr "Project-Id-Version: cmr-event 0.1.0\nContent-Type: text/plain; charset=UTF-8\nLanguage: es_ES\nPlural-Forms: nplurals=2; plural=n != 1;\n"
+
+msgid "Details"
+msgstr ""
+
+msgid "Duplicate as draft"
+msgstr ""
+
+msgid "Event"
+msgstr ""
+
+msgid "Event types"
+msgstr ""
+
+msgid "Events"
+msgstr ""
+
+msgid "Next"
+msgstr ""
+
+msgid "No results."
+msgstr ""
+
+msgid "Previous"
+msgstr ""
+
+msgid "Register"
+msgstr ""
+
+msgid "Start · site time"
+msgstr ""
+
+msgid "Venue"
+msgstr ""

@@ -1,4 +1,4 @@
-=== CMR Events Calendar ===
+=== Basic Event Calendar ===
 Contributors: carlosmr96
 Donate link: https://www.paypal.me/carlosmr96/5
 Tags: events, calendar, agenda

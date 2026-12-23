@@ -1,6 +1,6 @@
 <?php
 /**
- * Plugin Name: CMR Events Calendar
+ * Plugin Name: Basic Event Calendar
  * Description: Show upcoming events or a monthly calendar with registration links.
  * Version: 1.0.0
  * Requires at least: 6.0
@@ -9,7 +9,7 @@
  * Author URI: https://carlosmr.com
  * License: GPLv2 or later
  * License URI: https://www.gnu.org/licenses/gpl-2.0.html
- * Text Domain: cmr-event
+ * Text Domain: basic-event-calendar
  * Domain Path: /languages
  */
 
@@ -19,7 +19,7 @@ defined( 'ABSPATH' ) || exit;
 
 add_action( 'init', static function () {
     // Bundled Spanish translations also work in standalone ZIP installs.
-    load_plugin_textdomain( 'cmr-event', false, dirname( plugin_basename( __FILE__ ) ) . '/languages' );
+    load_plugin_textdomain( 'basic-event-calendar', false, dirname( plugin_basename( __FILE__ ) ) . '/languages' );
 }, 0 );
 
 const TYPE = 'cmr_event';
@@ -27,29 +27,29 @@ const TOPIC = 'cmr_event_topic';
 
 function schema() {
     return array(
-        'start' => array( __('Start · site time', 'cmr-event'), 'datetime-local' ),
-        'venue' => array( __('Venue', 'cmr-event'), 'text' ),
-        'book' => array( __('Register', 'cmr-event'), 'url' ),
+        'start' => array( __('Start · site time', 'basic-event-calendar'), 'datetime-local' ),
+        'venue' => array( __('Venue', 'basic-event-calendar'), 'text' ),
+        'book' => array( __('Register', 'basic-event-calendar'), 'url' ),
     );
 }
 
 function register_content() {
     register_post_type( TYPE, array(
-        'labels' => array( 'name' => __('Events', 'cmr-event'), 'singular_name' => __('Event', 'cmr-event'), 'add_new_item' => __('Event', 'cmr-event') ),
+        'labels' => array( 'name' => __('Events', 'basic-event-calendar'), 'singular_name' => __('Event', 'basic-event-calendar'), 'add_new_item' => __('Event', 'basic-event-calendar') ),
         'public' => true, 'show_ui' => true, 'show_in_rest' => true,
         'has_archive' => false, 'rewrite' => false,
         'menu_icon' => 'dashicons-calendar-alt',
         'supports' => array( 'title', 'editor', 'excerpt', 'thumbnail', 'revisions', 'page-attributes' ),
     ) );
     register_taxonomy( TOPIC, TYPE, array(
-        'label' => __('Event types', 'cmr-event'), 'hierarchical' => true, 'show_admin_column' => true,
+        'label' => __('Event types', 'basic-event-calendar'), 'hierarchical' => true, 'show_admin_column' => true,
         'public' => false, 'show_ui' => true, 'show_in_rest' => true, 'rewrite' => false,
     ) );
 }
 add_action( 'init', __NAMESPACE__ . '\\register_content' );
 
 add_action( 'add_meta_boxes_cmr_event', static function () {
-    add_meta_box( 'cmr-event', __('Details', 'cmr-event'), static function ( $post ) {
+    add_meta_box( 'cmr-event', __('Details', 'basic-event-calendar'), static function ( $post ) {
         wp_nonce_field( 'cmr_event', 'cmr_event_nonce' );
         foreach ( schema() as $key => list( $label, $kind ) ) {
             $value = get_post_meta( $post->ID, '_cmr_event_' . $key, true );
@@ -145,7 +145,7 @@ add_shortcode( 'cmr_events', static function ( $atts ) {
     }
     $list = new \WP_Query( $args );
 
-    if ( ! $list->posts ) $html .= '<p>' . esc_html( __('No results.', 'cmr-event') ) . '</p>';
+    if ( ! $list->posts ) $html .= '<p>' . esc_html( __('No results.', 'basic-event-calendar') ) . '</p>';
     foreach ( $list->posts as $item ) {
         $id = $item->ID;
         $title = esc_html( get_the_title( $id ) );
@@ -153,8 +153,8 @@ add_shortcode( 'cmr_events', static function ( $atts ) {
             . '<h3><a href="' . esc_url( get_permalink( $id ) ) . '">' . $title . '</a></h3>'
             . wpautop( esc_html( get_the_excerpt( $item ) ) ) . details( $id ) . '</article>';
     }
-    if ( $page > 1 ) $html .= '<a href="' . esc_url( add_query_arg( 'cmr_event_page', $page - 1 ) ) . '">' . esc_html( __('Previous', 'cmr-event') ) . '</a> ';
-    if ( $page < $list->max_num_pages ) $html .= '<a href="' . esc_url( add_query_arg( 'cmr_event_page', $page + 1 ) ) . '">' . esc_html( __('Next', 'cmr-event') ) . '</a>';
+    if ( $page > 1 ) $html .= '<a href="' . esc_url( add_query_arg( 'cmr_event_page', $page - 1 ) ) . '">' . esc_html( __('Previous', 'basic-event-calendar') ) . '</a> ';
+    if ( $page < $list->max_num_pages ) $html .= '<a href="' . esc_url( add_query_arg( 'cmr_event_page', $page + 1 ) ) . '">' . esc_html( __('Next', 'basic-event-calendar') ) . '</a>';
     $busy = false;
     return $html . '</section>';
 } );
@@ -168,7 +168,7 @@ function calendar( $month, $events ) {
         $days[(int) substr( $start, 8, 2 )][] = '<a href="' . esc_url( get_permalink( $event ) ) . '">' . esc_html( substr( $start, 11 ) . ' ' . get_the_title( $event ) ) . '</a>';
     }
     $html = '<nav>';
-    foreach ( array( '-1 month' => __('Previous', 'cmr-event'), '+1 month' => __('Next', 'cmr-event') ) as $delta => $label ) {
+    foreach ( array( '-1 month' => __('Previous', 'basic-event-calendar'), '+1 month' => __('Next', 'basic-event-calendar') ) as $delta => $label ) {
         $html .= '<a href="' . esc_url( add_query_arg( 'cmr_month', $month->modify( $delta )->format( 'Y-m' ) ) ) . '">' . esc_html( $label ) . '</a> ';
     }
     $html .= '</nav><div style="overflow:auto"><table style="width:100%;min-width:36em;table-layout:fixed"><caption>' . esc_html( wp_date( 'F Y', $month->getTimestamp() ) . ' · ' . wp_timezone_string() ) . '</caption><thead><tr>';
@@ -189,7 +189,7 @@ function calendar( $month, $events ) {
 add_filter( 'post_row_actions', static function ( $actions, $post ) {
     if ( TYPE === $post->post_type && current_user_can( 'edit_post', $post->ID ) && current_user_can( 'edit_posts' ) ) {
         $url = admin_url( 'admin-post.php?action=cmr_repeat&id=' . $post->ID );
-        $actions['cmr_repeat'] = '<a href="' . esc_url( wp_nonce_url( $url, 'repeat_' . $post->ID ) ) . '">' . esc_html( __('Duplicate as draft', 'cmr-event') ) . '</a>';
+        $actions['cmr_repeat'] = '<a href="' . esc_url( wp_nonce_url( $url, 'repeat_' . $post->ID ) ) . '">' . esc_html( __('Duplicate as draft', 'basic-event-calendar') ) . '</a>';
     }
     return $actions;
 }, 10, 2 );
